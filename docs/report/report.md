@@ -1,6 +1,6 @@
 ## Introduction (What is your topic in this paper? What are the problems to be solved? What can be the applications if your discussed solutions are successful?)
 
-
+本研究では、日本語音声認識の認識精度と処理速度の両立を目的として、音声認識モデル lambda-audio を構築した。モデルには音声 encoder に Zipformer、decoder に LFM2.5-230M を使用し、二つを gated cross attention で接続した。3つの日本語音声ベンチマークで評価した結果、lambda-audio は Whisper large-v3-turbo と比較して文字起こしにかかる時間を約56.6〜71.7%短縮し、一部ベンチマークでは CER も改善した。これらの結果は、既存の音声 encoder と言語モデルを接続する構成が、高速な日本語文字起こしに有効であることを示している。学習済みモデルは Hugging Face で公開している。
 
 ## Related work (What is the current status in the literature? What methods and ideas did the related papers propose? What are the advantages of your selected (or proposed) method?)
 
@@ -93,7 +93,9 @@ FLEURS ja では、lambda-audio の CER は6.05%であり、Whisper の5.83%、P
 
 ## Conclusion (Summarize the topic, methodology, and advantages)
 
+本研究では、Zipformer と LFM2.5-230M を audio adapter と gated cross attention で接続し、日本語音声認識モデル lambda-audio を構築した。日本語データによる継続事前学習の後、接続部分のみの学習からモデル全体の学習へ段階的に移行した。3つの日本語データセットでの評価では、Whisper large-v3-turbo と比較して処理時間を約56.6〜71.7%短縮し、ReazonSpeech と Common Voice 25 ja では CER も改善した。FLEURS ja では CER がわずかに高かったものの、処理時間を半分以下に短縮できた。
 
+以上の結果から、事前学習済みの音声 encoder と言語モデルを活用する本構成は、認識精度を保ちながら日本語の文字起こしを高速化するための有効な選択肢といえる。一方、Parakeet は全データセットで本モデルより低い CER と短い処理時間を示しており、さらなる改善が必要である。今後は、学習データと学習方法の改善、および推論処理の最適化を進め、議事録作成や字幕生成などでの実用性を検証する。
 
 ## References
 
