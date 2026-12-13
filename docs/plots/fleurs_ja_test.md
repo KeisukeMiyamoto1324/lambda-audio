@@ -1,4 +1,4 @@
-## 既存ベンチマーク（batch size 16）
+## 既存ベンチマーク（RTX PRO 6000）
 
 ### lambda-audio（batch size 16）
 
@@ -59,10 +59,6 @@ Model name: cohere-transcribe
 CER: 4.36%
 Elapsed time: 30.77 seconds
 ```
-
-## Cohere Transcribe 2 / 2 Nano（FP32）
-
-GPU は NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition。Elapsed time はモデル読み込み後の計測値です。
 
 ### cohere-transcribe-2（batch size 1）
 
