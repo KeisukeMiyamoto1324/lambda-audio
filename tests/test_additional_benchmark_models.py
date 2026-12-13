@@ -9,6 +9,7 @@ from transformers import BatchFeature
 
 from src.benchmark.config import BenchmarkConfig
 from src.benchmark.models.cohere import CohereTranscriber
+from src.benchmark.models.cohere_v2 import CohereV2Transcriber
 from src.benchmark.models.parakeet import ParakeetTranscriber
 from src.benchmark.models.reazonspeech import ReazonSpeechTranscriber
 from src.benchmark.registry import MODEL_LOADERS
@@ -86,6 +87,33 @@ def test_cohere_preserves_chunk_indices_and_integer_prompt(config: BenchmarkConf
     assert [item.audio_seconds for item in results] == [0.01, 0.02]
 
 
+def test_cohere_v2_batches_japanese_audio(config: BenchmarkConfig) -> None:
+    chunk_index = [(0, None), (1, None)]
+
+    def prepare(arrays: list[np.ndarray], *, language: str, processor_kwargs: dict[str, int]) -> BatchFeature:
+        assert language == "ja" and processor_kwargs["sampling_rate"] == 16_000
+        assert [array.size for array in arrays] == [160, 320]
+        return BatchFeature({"input_features": torch.ones(2, 4, 8), "audio_chunk_index": chunk_index, "decoder_input_ids": torch.ones(2, 1, dtype=torch.long)})
+
+    def generate(**kwargs: Any) -> torch.Tensor:
+        assert torch.is_inference_mode_enabled()
+        assert kwargs["audio_chunk_index"] == chunk_index
+        assert kwargs["decoder_input_ids"].dtype == torch.long
+        assert kwargs["max_new_tokens"] == 32
+        return torch.tensor([[1], [2]])
+
+    def decode(outputs: torch.Tensor, *, audio_chunk_index: list[tuple[int, None]], skip_special_tokens: bool) -> list[str]:
+        assert outputs.tolist() == [[1], [2]]
+        assert audio_chunk_index == chunk_index and skip_special_tokens
+        return [" 一 ", " 二 "]
+
+    model = SimpleNamespace(dtype=torch.float32, generate=generate)
+    processor = SimpleNamespace(apply_transcription_request=prepare, decode=decode)
+    results = CohereV2Transcriber(model, processor, config, torch.device("cpu"))([b"a" * 160, b"a" * 320])  # type: ignore[arg-type]
+    assert [item.text for item in results] == ["一", "二"]
+    assert [item.audio_seconds for item in results] == [0.01, 0.02]
+
+
 class ParakeetModel:
     def transcribe(self, **kwargs: Any) -> list[SimpleNamespace]:
         assert torch.is_inference_mode_enabled()
@@ -102,7 +130,7 @@ def test_parakeet_batches_arrays_in_input_order(config: BenchmarkConfig) -> None
     assert [item.audio_seconds for item in results] == [0.01, 0.02]
 
 
-@pytest.mark.parametrize("model", ["reazonspeech", "kotoba-whisper", "parakeet", "cohere-transcribe"])
+@pytest.mark.parametrize("model", ["reazonspeech", "kotoba-whisper", "parakeet", "cohere-transcribe", "cohere-transcribe-2", "cohere-transcribe-2-nano"])
 def test_additional_models_can_be_selected(model: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from src.benchmark.cli import parse_arguments
 
@@ -120,6 +148,8 @@ def test_additional_models_can_be_selected(model: str, tmp_path: Path, monkeypat
     [
         ("reazonspeech", "reazonspeech", "Wav2Vec2ForCTC", "AutoProcessor", "reazon-research/japanese-wav2vec2-base-rs35kh"),
         ("cohere-transcribe", "cohere", "CohereAsrForConditionalGeneration", "AutoProcessor", "CohereLabs/cohere-transcribe-03-2026"),
+        ("cohere-transcribe-2", "cohere_v2", "CohereAsrV2ForConditionalGeneration", "AutoProcessor", "CohereLabs/cohere-transcribe-2.0"),
+        ("cohere-transcribe-2-nano", "cohere_v2", "CohereAsrV2ForConditionalGeneration", "AutoProcessor", "CohereLabs/cohere-transcribe-2.0-nano"),
         ("kotoba-whisper", "whisper", "WhisperForConditionalGeneration", "WhisperProcessor", "kotoba-tech/kotoba-whisper-v2.2"),
     ],
 )
